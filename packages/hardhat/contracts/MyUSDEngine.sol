@@ -83,9 +83,7 @@ contract MyUSDEngine is Ownable {
     function _getCurrentExchangeRate() internal view returns (uint256) {
         if (totalDebtShares == 0) return debtExchangeRate;
         uint256 timeElapsed = block.timestamp - lastUpdateTime;
-        uint256 interest =
-            (debtExchangeRate * borrowRate * timeElapsed) /
-            (10000 * SECONDS_PER_YEAR);
+        uint256 interest = (debtExchangeRate * borrowRate * timeElapsed) / (10000 * SECONDS_PER_YEAR);
         return debtExchangeRate + interest;
     }
 
@@ -116,8 +114,7 @@ contract MyUSDEngine is Ownable {
     function _validatePosition(address user) internal view {
         uint256 ratio = calculatePositionRatio(user);
         if (ratio == type(uint256).max) return;
-        if ((ratio * 100) < COLLATERAL_RATIO * PRECISION)
-            revert Engine__UnsafePositionRatio();
+        if ((ratio * 100) < COLLATERAL_RATIO * PRECISION) revert Engine__UnsafePositionRatio();
     }
 
     function mintMyUSD(uint256 mintAmount) public {
@@ -136,8 +133,7 @@ contract MyUSDEngine is Ownable {
     // Checkpoint 5: Accruing Interest & Managing Borrow Rates
     function setBorrowRate(uint256 newRate) external onlyRateController {
         _accrueInterest();
-        if (newRate < i_staking.savingsRate())
-            revert Engine__InvalidBorrowRate();
+        if (newRate < i_staking.savingsRate()) revert Engine__InvalidBorrowRate();
         borrowRate = newRate;
         emit BorrowRateUpdated(newRate);
     }
@@ -160,20 +156,15 @@ contract MyUSDEngine is Ownable {
 
     function withdrawCollateral(uint256 amount) external {
         if (amount == 0) revert Engine__InvalidAmount();
-        if (s_userCollateral[msg.sender] < amount)
-            revert Engine__InsufficientCollateral();
+        if (s_userCollateral[msg.sender] < amount) revert Engine__InsufficientCollateral();
 
         s_userCollateral[msg.sender] -= amount;
         _validatePosition(msg.sender);
 
-        (bool ok,) = payable(msg.sender).call{value: amount}("");
+        (bool ok, ) = payable(msg.sender).call{ value: amount }("");
         if (!ok) revert Engine__TransferFailed();
 
-        emit CollateralWithdrawn(
-            msg.sender,
-            amount,
-            i_oracle.getETHMyUSDPrice()
-        );
+        emit CollateralWithdrawn(msg.sender, amount, i_oracle.getETHMyUSDPrice());
     }
     // Checkpoint 7: Liquidation - Enforcing System Stability
     function isLiquidatable(address user) public view returns (bool) {
@@ -194,26 +185,18 @@ contract MyUSDEngine is Ownable {
         totalDebtShares -= s_userDebtShares[user];
         s_userDebtShares[user] = 0;
 
-        uint256 collateralToCover =
-            (userDebt * userCollateral) / collateralValue;
+        uint256 collateralToCover = (userDebt * userCollateral) / collateralValue;
 
-        uint256 reward =
-            (collateralToCover * LIQUIDATOR_REWARD) / 100;
+        uint256 reward = (collateralToCover * LIQUIDATOR_REWARD) / 100;
 
         uint256 payout = collateralToCover + reward;
         if (payout > userCollateral) payout = userCollateral;
 
         s_userCollateral[user] -= payout;
 
-        (bool ok,) = payable(msg.sender).call{value: payout}("");
+        (bool ok, ) = payable(msg.sender).call{ value: payout }("");
         if (!ok) revert Engine__TransferFailed();
 
-        emit Liquidation(
-            user,
-            msg.sender,
-            payout,
-            userDebt,
-            i_oracle.getETHMyUSDPrice()
-        );
+        emit Liquidation(user, msg.sender, payout, userDebt, i_oracle.getETHMyUSDPrice());
     }
 }
